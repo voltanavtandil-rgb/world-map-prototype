@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Alareef World Prototype</title>
+<style>
+:root{--ink:#eef2f4;--mute:#a9b8c2;--panel:rgba(16,26,34,.88);--line:rgba(255,255,255,.12);--gold:#f0b432;--green:#2ea062;--blue:#78bee9;--red:#d75a46;--grey:#6e7480}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0c3a44;color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",Tahoma,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 40%,#1a6a73,#0b3540 70%)}
+#view.drag{cursor:grabbing}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;will-change:transform}
+#stage img{width:1280px;height:720px;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#stage svg{position:absolute;inset:0;width:1280px;height:720px;overflow:visible}
+#pins{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;transition:opacity .35s}
+.dot{width:24px;height:24px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.45);font:700 12px/1 sans-serif;color:#fff}
+.dot.done{background:var(--green)}.dot.current{background:var(--gold);width:30px;height:30px}
+.dot.upcoming{background:rgba(255,255,255,.25)}.dot.locked{background:var(--grey);border-color:#c8ccd4}
+.dot.review{background:var(--red)}
+.pin.current::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:rgba(255,200,70,.35);animation:pulse 1.8s infinite;z-index:-1}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;background:rgba(18,28,36,.82);border-radius:9px;padding:5px 11px 6px;text-align:center;white-space:nowrap;border-bottom:3px solid var(--acc,#fff);transition:transform .2s,background .2s,opacity .35s}
+.tag b{display:block;font-size:14px;font-weight:600}.tag small{color:var(--mute);font-size:11.5px}
+.tag:hover,.tag.sel{background:rgba(18,28,36,.96);transform:translate(-50%,-50%) scale(1.06)}
+.avatar{width:34px;height:34px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#6b5bd6,#3ea6d8);display:grid;place-items:center;font:700 13px sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.friend .avatar{width:26px;height:26px;font-size:11px;background:linear-gradient(135deg,#d6765b,#d8b23e)}
+.step{position:absolute;top:-9px;right:-9px;background:#fff;color:#123;border-radius:9px;font:700 11px/16px sans-serif;padding:0 5px}
+.hidden{opacity:0!important;pointer-events:none!important}
+header{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none;z-index:5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);pointer-events:auto}
+#title{padding:9px 14px}#title h1{margin:0;font:600 17px/1.2 Georgia,serif}#title p{margin:2px 0 0;color:var(--mute);font-size:12px}
+#crumbs{display:flex;align-items:center;padding:4px;gap:2px}
+.btn{background:transparent;color:var(--ink);border:0;border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.08)}.btn.on{background:rgba(240,180,50,.2);color:#ffd77a}
+.btn:disabled{opacity:.35;cursor:default;background:none}
+.tools{display:flex;gap:2px;padding:4px;margin-inline-start:auto;flex-wrap:wrap}
+#panel{position:fixed;top:78px;inset-inline-end:12px;width:300px;max-height:calc(100% - 150px);overflow:auto;padding:14px 16px;z-index:5;transition:transform .3s,opacity .3s}
+#panel.closed{opacity:0;transform:translateX(30px);pointer-events:none}
+[dir=rtl] #panel.closed{transform:translateX(-30px)}
+#panel h2{margin:0 0 2px;font-size:18px}#panel .sub{color:var(--mute);margin:0 0 10px}
+.bar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 12px}.bar i{display:block;height:100%;background:var(--green)}
+#panel ul{list-style:none;margin:0 0 12px;padding:0}#panel li{display:flex;gap:9px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+#panel li span.s{width:11px;height:11px;border-radius:50%;flex:none;border:2px solid #fff}
+.cta{display:block;width:100%;background:var(--gold);color:#1b1405;border:0;border-radius:9px;padding:10px;font:600 14px inherit;cursor:pointer;margin-top:6px;font-family:inherit}
+.cta.ghost{background:rgba(255,255,255,.1);color:var(--ink)}
+.x{position:absolute;top:8px;inset-inline-end:8px}
+#legend{position:fixed;left:12px;bottom:12px;padding:10px 13px;z-index:5;font-size:12.5px}
+[dir=rtl] #legend{left:auto;right:12px}
+#legend div{display:flex;align-items:center;gap:8px;margin:3px 0}#legend .dot{width:13px;height:13px;border-width:2px}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:7px 12px;color:var(--mute);font-size:12px;z-index:4;white-space:nowrap}
+#zoom{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;padding:3px;z-index:5}
+[dir=rtl] #zoom{right:auto;left:12px}
+#zoom .btn{font-size:18px;padding:4px 11px}
+@media (max-width:760px){
+ #title p,#hint{display:none} header{top:8px;left:8px;right:8px}
+ #panel{top:auto;bottom:0;inset-inline:0;width:auto;max-height:46%;border-radius:16px 16px 0 0}
+ #panel.closed{transform:translateY(40px)}
+ #legend,#zoom{display:none}
+ .tag b{font-size:12.5px}.tag{padding:4px 8px 5px}
+}
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage">
+    <img id="base" src="world.jpg" alt="Alareef world map, one island with the Central Academy and subject districts">
+    <svg id="svg" viewBox="0 0 1280 720">
+      <defs>
+        <radialGradient id="fogG"><stop offset="0" stop-color="#f4f7f8" stop-opacity=".97"/><stop offset=".6" stop-color="#e8eef0" stop-opacity=".85"/><stop offset="1" stop-color="#e8eef0" stop-opacity="0"/></radialGradient>
+        <filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+      </defs>
+      <g id="hl"></g><g id="paths"></g><g id="fog"></g>
+    </svg>
+  </div>
+  <div id="pins"></div>
+</div>
+
+<header>
+  <div id="title" class="card"><h1 data-t="title">Alareef World</h1><p data-t="tagline">Interactive prototype · world, subject and daily levels</p></div>
+  <div id="crumbs" class="card">
+    <button class="btn on" data-lv="world" data-t="lvWorld">World map</button>
+    <button class="btn" data-lv="subject" data-t="lvSubject" disabled>Subject map</button>
+    <button class="btn" data-lv="daily" data-t="lvDaily">Today's journey</button>
+  </div>
+  <div class="tools card">
+    <button class="btn" id="bCur" title="Curriculum size" data-t="cur6">6 subjects</button>
+    <button class="btn" id="bLayer" data-t="layerOn">Interactive layer: on</button>
+    <button class="btn" id="bLang">عربي</button>
+  </div>
+</header>
+
+<aside id="panel" class="card closed" aria-live="polite"></aside>
+
+<div id="legend" class="card">
+  <div><span class="dot done"></span><span data-t="sDone">Completed</span></div>
+  <div><span class="dot current" style="width:13px;height:13px"></span><span data-t="sCurrent">Current</span></div>
+  <div><span class="dot upcoming"></span><span data-t="sUpcoming">Upcoming</span></div>
+  <div><span class="dot locked"></span><span data-t="sLocked">Locked</span></div>
+  <div><span class="dot review"></span><span data-t="sReview">Review needed</span></div>
+</div>
+<div id="zoom" class="card"><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">−</button></div>
+<div id="hint" class="card" data-t="hint">Drag to pan · scroll or pinch to zoom · click a region or a marker</div>
+
+<script>
+/* ---------- DATA: everything interactive comes from here, the art stays untouched ---------- */
+const REGIONS = [
+ {id:"academy", x:640,y:300, ax:640,ay:360, rx:120,ry:85, acc:"#f0b432", core:true,
+  name:{en:"Central Academy",ar:"الأكاديمية المركزية"}, sub:{en:"You are here",ar:"أنت هنا"}, progress:.62,
+  units:[{en:"Orientation",ar:"التعريف",s:"done"},{en:"Study plan",ar:"خطة الدراسة",s:"done"},{en:"Weekly challenge",ar:"تحدي الأسبوع",s:"current"}]},
+ {id:"science", x:270,y:175, ax:300,ay:250, rx:120,ry:80, acc:"#2ea062",
+  name:{en:"Science",ar:"العلوم"}, sub:{en:"3 / 3 units",ar:"٣ / ٣ وحدات"}, progress:1,
+  units:[{en:"Matter",ar:"المادة",s:"done"},{en:"Energy",ar:"الطاقة",s:"done"},{en:"Ecosystems",ar:"النظم البيئية",s:"done"},{en:"Gap: food chains",ar:"فجوة: السلاسل الغذائية",s:"review"}]},
+ {id:"math", x:380,y:545, ax:390,ay:470, rx:110,ry:80, acc:"#2ea062",
+  name:{en:"Mathematics",ar:"الرياضيات"}, sub:{en:"Unit 4 complete",ar:"اكتملت الوحدة ٤"}, progress:.8,
+  units:[{en:"Numbers",ar:"الأعداد",s:"done"},{en:"Fractions",ar:"الكسور",s:"done"},{en:"Geometry",ar:"الهندسة",s:"done"},{en:"Algebra I",ar:"الجبر ١",s:"done"},{en:"Algebra II",ar:"الجبر ٢",s:"upcoming"}],
+  lessons:[[330,520,"done"],[355,488,"done"],[392,470,"done"],[420,438,"done"],[452,412,"upcoming"],[478,392,"upcoming"]]},
+ {id:"lang", x:780,y:600, ax:770,ay:540, rx:110,ry:75, acc:"#78bee9",
+  name:{en:"Languages",ar:"اللغات"}, sub:{en:"Next: Unit 2",ar:"التالي: الوحدة ٢"}, progress:.3,
+  units:[{en:"Greetings",ar:"التحيات",s:"done"},{en:"Daily life",ar:"الحياة اليومية",s:"current"},{en:"Stories",ar:"القصص",s:"locked"}]},
+ {id:"arts", x:1050,y:505, ax:1010,ay:440, rx:120,ry:75, acc:"#78bee9", optional:true,
+  name:{en:"Arts",ar:"الفنون"}, sub:{en:"2 lessons ahead",ar:"درسان قادمان"}, progress:.1,
+  units:[{en:"Colour",ar:"اللون",s:"upcoming"},{en:"Composition",ar:"التكوين",s:"locked"}]},
+ {id:"history", x:1040,y:105, ax:1030,ay:200, rx:120,ry:85, acc:"#969ba5", optional:true,
+  name:{en:"History",ar:"التاريخ"}, sub:{en:"Unlocks after Arts",ar:"يفتح بعد الفنون"}, progress:0,
+  units:[{en:"Ancient worlds",ar:"العوالم القديمة",s:"locked"},{en:"Empires",ar:"الإمبراطوريات",s:"locked"}]},
+ {id:"final", x:640,y:95, ax:640,ay:150, rx:90,ry:55, acc:"#969ba5",
+  name:{en:"Final Assessment",ar:"التقييم النهائي"}, sub:{en:"Locked",ar:"مقفل"}, progress:0, units:[]}
+];
+const PINS = [ // world-level lesson / location markers
+ {x:390,y:470,s:"done",r:"math",t:{en:"Algebra I quiz",ar:"اختبار الجبر ١"}},
+ {x:470,y:405,s:"done",r:"math",t:{en:"Word problems",ar:"المسائل الكلامية"}},
+ {x:400,y:330,s:"done",r:"science",t:{en:"Energy lab",ar:"مختبر الطاقة"}},
+ {x:300,y:245,s:"done",r:"science",t:{en:"Ecosystems test",ar:"اختبار النظم البيئية"}},
+ {x:330,y:300,s:"review",r:"science",t:{en:"Review: food chains",ar:"مراجعة: السلاسل الغذائية"}},
+ {x:640,y:360,s:"current",r:"academy",t:{en:"Weekly challenge",ar:"تحدي الأسبوع"}},
+ {x:765,y:525,s:"upcoming",r:"lang",t:{en:"Daily life, lesson 1",ar:"الحياة اليومية، الدرس ١"}},
+ {x:900,y:430,s:"upcoming",r:"arts",t:{en:"Colour basics",ar:"أساسيات اللون"}},
+ {x:1000,y:420,s:"upcoming",r:"arts",t:{en:"Colour studio",ar:"استوديو اللون"}},
+ {x:1030,y:210,s:"locked",r:"history",t:{en:"Ancient worlds",ar:"العوالم القديمة"}},
+ {x:640,y:150,s:"locked",r:"final",t:{en:"Final assessment",ar:"التقييم النهائي"}}
+];
+const PATHS = [
+ {pts:[[390,470],[470,405],[560,370],[640,360]], kind:"done"},
+ {pts:[[470,405],[400,330],[300,245]], kind:"done"},
+ {pts:[[640,360],[690,430],[740,500],[765,525],[840,470],[900,430],[1000,420]], kind:"ahead", r:"arts"},
+ {pts:[[1000,420],[1010,330],[1030,210]], kind:"locked", r:"history"}
+];
+const FRIENDS = [{x:792,y:548,i:"L",n:{en:"Lina is in Languages",ar:"لينا في اللغات"}},{x:248,y:262,i:"O",n:{en:"Omar finished Science",ar:"عمر أنهى العلوم"}}];
+const DAILY = [ // today's short route
+ {x:640,y:360,s:"done",t:{en:"Warm-up quiz",ar:"اختبار الإحماء"}},
+ {x:690,y:430,s:"current",t:{en:"Vocabulary sprint",ar:"تمرين المفردات"}},
+ {x:740,y:500,s:"upcoming",t:{en:"Listening task",ar:"مهمة الاستماع"}},
+ {x:765,y:525,s:"upcoming",t:{en:"Mini test",ar:"اختبار قصير"}}
+];
+const T = {
+ en:{title:"Alareef World",tagline:"Interactive prototype · world, subject and daily levels",lvWorld:"World map",lvSubject:"Subject map",lvDaily:"Today's journey",
+  cur6:"6 subjects",cur4:"4 subjects",layerOn:"Interactive layer: on",layerOff:"Interactive layer: off",sDone:"Completed",sCurrent:"Current",sUpcoming:"Upcoming",sLocked:"Locked",sReview:"Review needed",
+  hint:"Drag to pan · scroll or pinch to zoom · click a region or a marker",open:"Open subject map",start:"Start lesson",review:"Start review",locked:"Locked for now",progress:"Progress",units:"Units",
+  slot:"Free region slot",slotSub:"Ready for a new subject",today:"Today: 4 activities, about 35 min",back:"Back to world"},
+ ar:{title:"عالم الأريف",tagline:"نموذج تفاعلي · مستوى العالم والمادة واليوم",lvWorld:"خريطة العالم",lvSubject:"خريطة المادة",lvDaily:"رحلة اليوم",
+  cur6:"٦ مواد",cur4:"٤ مواد",layerOn:"الطبقة التفاعلية: تشغيل",layerOff:"الطبقة التفاعلية: إيقاف",sDone:"مكتمل",sCurrent:"الحالي",sUpcoming:"قادم",sLocked:"مقفل",sReview:"يحتاج مراجعة",
+  hint:"اسحب للتحريك · مرر أو اقرص للتكبير · اضغط على منطقة أو علامة",open:"افتح خريطة المادة",start:"ابدأ الدرس",review:"ابدأ المراجعة",locked:"مقفل حالياً",progress:"التقدم",units:"الوحدات",
+  slot:"موقع منطقة متاح",slotSub:"جاهز لمادة جديدة",today:"اليوم: ٤ أنشطة، حوالي ٣٥ دقيقة",back:"العودة إلى العالم"}
+};
+const SC = {done:"#2ea062",current:"#f0b432",upcoming:"rgba(255,255,255,.35)",locked:"#6e7480",review:"#d75a46"};
+
+/* ---------- state ---------- */
+let lang="en", level="world", subject=null, six=true, layer=true, sel=null;
+const view=document.getElementById("view"), stage=document.getElementById("stage"), pinsEl=document.getElementById("pins"), panel=document.getElementById("panel");
+const cam={x:0,y:0,z:1}; let minZ=.5;
+const tr=k=>T[lang][k];
+const nm=o=>o[lang];
+
+/* ---------- camera ---------- */
+function fitZ(){return Math.max(innerWidth/1280,innerHeight/720)*.98}
+function clamp(){
+  minZ=Math.min(innerWidth/1280,innerHeight/720)*.9; cam.z=Math.min(Math.max(cam.z,minZ),6);
+  const W=1280*cam.z,H=720*cam.z, m=80;
+  cam.x = W<innerWidth ? (innerWidth-W)/2 : Math.min(m,Math.max(innerWidth-W-m,cam.x));
+  cam.y = H<innerHeight ? (innerHeight-H)/2 : Math.min(m,Math.max(innerHeight-H-m,cam.y));
+}
+function apply(){clamp();stage.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;place();}
+function zoomAt(f,px,py){const wx=(px-cam.x)/cam.z,wy=(py-cam.y)/cam.z;cam.z*=f;clamp();cam.x=px-wx*cam.z;cam.y=py-wy*cam.z;apply();}
+let anim=null;
+function flyTo(wx,wy,z,ms=900){
+  cancelAnimationFrame(anim);const s={...cam},t0=performance.now();
+  const off=innerWidth>760&&!panel.classList.contains("closed")?-150*(lang==="ar"?-1:1):0;
+  const tgt={z,x:innerWidth/2+off-wx*z,y:innerHeight/2+(innerWidth<=760&&!panel.classList.contains("closed")?-innerHeight*.18:0)-wy*z};
+  const step=n=>{let k=Math.min(1,(n-t0)/ms);k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    cam.z=s.z+(tgt.z-s.z)*k;cam.x=s.x+(tgt.x-s.x)*k;cam.y=s.y+(tgt.y-s.y)*k;apply();if(k<1)anim=requestAnimationFrame(step);};
+  anim=requestAnimationFrame(step);
+}
+function home(){flyTo(640,360,fitZ());}
+
+/* ---------- pointer: pan, wheel, pinch ---------- */
+const pts=new Map();let last=null,moved=0;
+view.addEventListener("pointerdown",e=>{if(e.target.closest(".pin,.tag"))return;view.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;view.classList.add("drag");cancelAnimationFrame(anim);});
+view.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
+  if(pts.size===1){cam.x+=e.clientX-p.x;cam.y+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);p.x=e.clientX;p.y=e.clientY;apply();}
+  else{p.x=e.clientX;p.y=e.clientY;const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(last)zoomAt(d/last,(a.x+b.x)/2,(a.y+b.y)/2);last=d;}});
+const up=e=>{pts.delete(e.pointerId);last=null;if(!pts.size)view.classList.remove("drag");};
+view.addEventListener("pointerup",up);view.addEventListener("pointercancel",up);
+view.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);},{passive:false});
+view.addEventListener("click",e=>{if(moved<6&&!e.target.closest(".pin,.tag")&&level==="world"){select(null);}});
+document.getElementById("zin").onclick=()=>zoomAt(1.4,innerWidth/2,innerHeight/2);
+document.getElementById("zout").onclick=()=>zoomAt(1/1.4,innerWidth/2,innerHeight/2);
+function layoutPanel(){if(innerWidth>760){const b=document.querySelector("header").getBoundingClientRect().bottom;panel.style.top=(b+8)+"px";panel.style.maxHeight=`calc(100% - ${b+80}px)`;}else{panel.style.top="";panel.style.maxHeight="";}}
+addEventListener("resize",()=>{layoutPanel();apply();});layoutPanel();
+
+/* ---------- drawing ---------- */
+const NS="http://www.w3.org/2000/svg";
+function smooth(p){if(p.length<3)return "M"+p.map(q=>q.join(",")).join("L");let d=`M${p[0][0]},${p[0][1]}`;
+  for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;
+    d+=`C${b[0]+(c[0]-a[0])/6},${b[1]+(c[1]-a[1])/6} ${c[0]-(e[0]-b[0])/6},${c[1]-(e[1]-b[1])/6} ${c[0]},${c[1]}`;}return d;}
+function pathEl(p,kind){const g=document.createElementNS(NS,"g");
+  const mk=(st,w,dash,op)=>{const e=document.createElementNS(NS,"path");e.setAttribute("d",smooth(p));e.setAttribute("fill","none");e.setAttribute("stroke",st);
+    e.setAttribute("stroke-width",w);e.setAttribute("stroke-linecap","round");e.setAttribute("vector-effect","non-scaling-stroke");if(dash)e.setAttribute("stroke-dasharray",dash);if(op)e.setAttribute("opacity",op);g.appendChild(e);};
+  if(kind==="done"){mk("#ffc850",10,null,.3);mk("#ffd666",4);}
+  else if(kind==="ahead"){mk("#ffffff",3.5,"10 8",.95);}
+  else if(kind==="daily"){mk("#ffc850",12,null,.25);mk("#ffffff",4,"2 9");}
+  else mk("#a0a5af",3,"6 9",.9);
+  return g;}
+function regionOn(r){return !(r.optional&&!six);}
+
+function draw(){
+  const P=document.getElementById("paths"),F=document.getElementById("fog");P.innerHTML="";F.innerHTML="";pinsEl.innerHTML="";
+  // paths
+  if(level==="daily") P.appendChild(pathEl(DAILY.map(d=>[d.x,d.y]),"daily"));
+  else if(level==="world") PATHS.forEach(p=>{if(!p.r||regionOn(REGIONS.find(r=>r.id===p.r)))P.appendChild(pathEl(p.pts,p.kind));});
+  else if(level==="subject"&&subject.lessons){const L=subject.lessons;const di=L.filter(l=>l[2]==="done").length;
+    P.appendChild(pathEl(L.slice(0,di).map(l=>[l[0],l[1]]),"done"));P.appendChild(pathEl(L.slice(di-1).map(l=>[l[0],l[1]]),"ahead"));}
+  // fog over empty slots
+  REGIONS.filter(r=>!regionOn(r)).forEach(r=>{const e=document.createElementNS(NS,"ellipse");
+    Object.entries({cx:r.ax,cy:r.ay,rx:r.rx*1.25,ry:r.ry*1.3,fill:"url(#fogG)"}).forEach(([k,v])=>e.setAttribute(k,v));F.appendChild(e);
+    addTag({x:r.ax,y:r.ay,name:{en:tr("slot"),ar:T.ar.slot},sub:{en:tr("slotSub"),ar:T.ar.slotSub},acc:"#bfc6cc",slot:true});});
+  // region tags
+  if(level==="world") REGIONS.filter(regionOn).forEach(r=>addTag(r));
+  // markers
+  if(level==="world"){
+    PINS.filter(p=>regionOn(REGIONS.find(r=>r.id===p.r))).forEach(p=>addPin(p));
+    FRIENDS.forEach(f=>{const el=mkPin(f.x,f.y,`<div class="avatar">${f.i}</div>`,"friend");el.title=nm(f.n);el.onclick=()=>showInfo(nm(f.n),"","",null);});
+    mkPin(612,336,`<div class="avatar">You</div>`,"me").onclick=()=>select(REGIONS[0]);
+  }else if(level==="subject"){
+    (subject.lessons||[]).forEach((l,i)=>addPin({x:l[0],y:l[1],s:l[2],r:subject.id,t:{en:`Lesson ${i+1}`,ar:`الدرس ${i+1}`}}));
+    const L=subject.lessons||[[subject.ax,subject.ay]];const di=Math.max(0,L.filter(l=>l[2]==="done").length-1);
+    mkPin(L[di][0]-18,L[di][1]-20,`<div class="avatar">You</div>`,"me");
+  }else{
+    DAILY.forEach((d,i)=>{const el=addPin(d);el.insertAdjacentHTML("beforeend",`<span class="step">${i+1}</span>`);});
+    mkPin(DAILY[1].x-20,DAILY[1].y-22,`<div class="avatar">You</div>`,"me");
+  }
+  applyLayer();place();
+}
+function mkPin(x,y,html,cls){const el=document.createElement("div");el.className="pin "+(cls||"");el.dataset.x=x;el.dataset.y=y;el.innerHTML=html;pinsEl.appendChild(el);return el;}
+function addPin(p){const ic={done:"✓",current:"★",upcoming:"",locked:"🔒",review:"!"}[p.s];
+  const el=mkPin(p.x,p.y,`<div class="dot ${p.s}" style="${p.s==="locked"?"font-size:10px":""}">${ic}</div>`,p.s);
+  el.title=nm(p.t);el.onclick=e=>{e.stopPropagation();const st={done:tr("sDone"),current:tr("sCurrent"),upcoming:tr("sUpcoming"),locked:tr("sLocked"),review:tr("sReview")}[p.s];
+    showInfo(nm(p.t),st,p.s,p.s==="locked"?null:(p.s==="review"?tr("review"):tr("start")));};return el;}
+function addTag(r){const el=document.createElement("div");el.className="tag"+(sel===r?" sel":"");el.style.setProperty("--acc",r.acc);
+  el.dataset.x=r.x;el.dataset.y=r.y;el.innerHTML=`<b>${nm(r.name)}</b><small>${nm(r.sub)}</small>`;
+  if(!r.slot)el.onclick=e=>{e.stopPropagation();select(r);};pinsEl.appendChild(el);}
+function place(){pinsEl.querySelectorAll("[data-x]").forEach(el=>{el.style.left=(cam.x+el.dataset.x*cam.z)+"px";el.style.top=(cam.y+el.dataset.y*cam.z)+"px";});}
+function applyLayer(){document.getElementById("paths").style.opacity=layer?1:0;
+  pinsEl.querySelectorAll(".pin,.tag").forEach(el=>el.classList.toggle("hidden",!layer));
+  document.getElementById("hl").style.opacity=layer?1:0;}
+
+/* ---------- selection & panels ---------- */
+function highlight(r){const H=document.getElementById("hl");H.innerHTML="";if(!r)return;
+  const e=document.createElementNS(NS,"ellipse");Object.entries({cx:r.ax,cy:r.ay,rx:r.rx,ry:r.ry,fill:r.acc,"fill-opacity":.16,stroke:r.acc,"stroke-width":2.5,"vector-effect":"non-scaling-stroke","stroke-dasharray":"8 6"}).forEach(([k,v])=>e.setAttribute(k,v));H.appendChild(e);}
+function select(r){sel=r;highlight(r);draw();if(!r){panel.classList.add("closed");return;}
+  const pct=Math.round(r.progress*100);
+  panel.innerHTML=`<button class="btn x" onclick="select(null)" aria-label="Close">✕</button><h2>${nm(r.name)}</h2><p class="sub">${nm(r.sub)}</p>
+   <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute)"><span>${tr("progress")}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+   ${r.units.length?`<div style="font-size:12px;color:var(--mute)">${tr("units")}</div><ul>${r.units.map(u=>`<li><span class="s" style="background:${SC[u.s]}"></span>${nm(u)}</li>`).join("")}</ul>`:""}
+   ${r.id!=="final"&&r.id!=="history"?`<button class="cta" onclick="openSubject('${r.id}')">${tr("open")}</button>`:`<button class="cta ghost" disabled>${tr("locked")}</button>`}`;
+  panel.classList.remove("closed");flyTo(r.ax,r.ay,Math.max(cam.z,fitZ()*1.35));}
+function showInfo(title,state,s,cta){panel.innerHTML=`<button class="btn x" onclick="panel.classList.add('closed')" aria-label="Close">✕</button><h2>${title}</h2>
+  ${state?`<p class="sub"><span class="dot ${s}" style="display:inline-block;width:11px;height:11px;border-width:2px;vertical-align:-1px"></span> ${state}</p>`:""}
+  ${cta?`<button class="cta">${cta}</button>`:""}`;panel.classList.remove("closed");}
+
+/* ---------- levels ---------- */
+function setLevel(lv){level=lv;document.querySelectorAll("#crumbs .btn").forEach(b=>b.classList.toggle("on",b.dataset.lv===lv));
+  const sb=document.querySelector('[data-lv=subject]');sb.disabled=!subject;sb.textContent=subject?`${tr("lvSubject")}: ${nm(subject.name)}`:tr("lvSubject");}
+function openSubject(id){subject=REGIONS.find(r=>r.id===id);sel=null;highlight(subject);setLevel("subject");draw();
+  const done=subject.units.filter(u=>u.s==="done").length;
+  panel.innerHTML=`<button class="btn x" onclick="panel.classList.add('closed')" aria-label="Close">✕</button><h2>${nm(subject.name)}</h2><p class="sub">${done} / ${subject.units.length} ${tr("units")}</p>
+   <ul>${subject.units.map(u=>`<li><span class="s" style="background:${SC[u.s]}"></span>${nm(u)}</li>`).join("")}</ul><button class="cta ghost" onclick="goWorld()">${tr("back")}</button>`;
+  panel.classList.remove("closed");flyTo(subject.ax,subject.ay,fitZ()*2.6,1100);}
+function goWorld(){setLevel("world");highlight(null);sel=null;panel.classList.add("closed");draw();home();}
+function goDaily(){setLevel("daily");highlight(null);draw();
+  panel.innerHTML=`<button class="btn x" onclick="panel.classList.add('closed')" aria-label="Close">✕</button><h2>${tr("lvDaily")}</h2><p class="sub">${tr("today")}</p>
+   <ul>${DAILY.map((d,i)=>`<li><span class="s" style="background:${SC[d.s]}"></span>${i+1}. ${nm(d.t)}</li>`).join("")}</ul><button class="cta">${tr("start")}</button><button class="cta ghost" onclick="goWorld()">${tr("back")}</button>`;
+  panel.classList.remove("closed");flyTo(705,445,fitZ()*2.3,1100);}
+document.querySelector('[data-lv=world]').onclick=goWorld;
+document.querySelector('[data-lv=subject]').onclick=()=>subject&&openSubject(subject.id);
+document.querySelector('[data-lv=daily]').onclick=goDaily;
+
+/* ---------- tools ---------- */
+document.getElementById("bCur").onclick=e=>{six=!six;e.target.dataset.t=six?"cur6":"cur4";e.target.textContent=tr(e.target.dataset.t);
+  if(sel&&!regionOn(sel))select(null);else draw();};
+document.getElementById("bLayer").onclick=e=>{layer=!layer;e.target.dataset.t=layer?"layerOn":"layerOff";e.target.textContent=tr(e.target.dataset.t);e.target.classList.toggle("on",!layer);applyLayer();};
+document.getElementById("bLang").onclick=e=>{lang=lang==="en"?"ar":"en";document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  e.target.textContent=lang==="en"?"عربي":"English";document.querySelectorAll("[data-t]").forEach(el=>el.textContent=tr(el.dataset.t));
+  setLevel(level);draw();if(sel)select(sel);else if(level==="subject")openSubject(subject.id);else if(level==="daily")goDaily();};
+
+/* ---------- start ---------- */
+cam.z=fitZ();cam.x=(innerWidth-1280*cam.z)/2;cam.y=(innerHeight-720*cam.z)/2;
+document.getElementById("base").decode?.().catch(()=>{});
+draw();apply();
+</script>
+</body>
+</html>
